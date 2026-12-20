@@ -27,7 +27,7 @@ const AuthBotToken = ({
   } = getActions();
 
   const {
-    state, isLoading: authIsLoading, errorKey,
+    state, isLoading: authIsLoading, errorKey, errorCode,
   } = auth;
 
   const [botToken, setBotToken] = useState('');
@@ -60,7 +60,12 @@ const AuthBotToken = ({
   }
 
   const isAuthReady = state === 'authorizationStateWaitBotToken';
-  const error = localError || (errorKey ? 'Invalid bot token. Check it in @BotFather and try again.' : undefined);
+  const serverError = errorCode === 'BOT_TOKEN_INVALID' || errorCode === 'ACCESS_TOKEN_INVALID'
+    ? 'Invalid bot token. It may have been revoked — copy the current token from @BotFather.'
+    : errorCode
+      ? `Login failed (${errorCode}). Try again, or check the token in @BotFather.`
+      : 'Invalid bot token. Check it in @BotFather and try again.';
+  const error = localError || (errorKey ? serverError : undefined);
 
   return (
     <div id="auth-bot-token-form" className="custom-scroll">

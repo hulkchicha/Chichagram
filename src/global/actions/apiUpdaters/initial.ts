@@ -200,6 +200,7 @@ function onUpdateAuthorizationError<T extends GlobalState>(global: T, update: Ap
 
   global = updateAuth(global, {
     errorKey: update.errorKey,
+    errorCode: update.errorCode,
   });
   setGlobal(global, { forceOutdated: true });
 }

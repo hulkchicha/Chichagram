@@ -38,7 +38,9 @@ export function onAuthError(err: Error) {
   sendApiUpdate({
     '@type': 'updateAuthorizationError',
     errorKey: messageKey,
-    errorCode: errorMessage,
+    // Fall back to the raw message so non-RPC failures (network, timeout)
+    // are visible on the login screen instead of a generic token error.
+    errorCode: errorMessage || err.message,
   });
 }
 

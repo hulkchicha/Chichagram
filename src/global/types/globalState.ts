@@ -153,6 +153,7 @@ export type GlobalState = {
     state?: ApiUpdateAuthorizationStateType;
     isLoading?: boolean;
     errorKey?: RegularLangFnParameters;
+    errorCode?: string;
     rememberMe?: boolean;
     nearestCountry?: string;
 

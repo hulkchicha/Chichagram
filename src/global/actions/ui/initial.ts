@@ -236,6 +236,7 @@ addActionHandler('setAuthRememberMe', (global, actions, payload): ActionReturnTy
 addActionHandler('clearAuthErrorKey', (global): ActionReturnType => {
   return updateAuth(global, {
     errorKey: undefined,
+    errorCode: undefined,
   });
 });
 
