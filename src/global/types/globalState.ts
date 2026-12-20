@@ -18,7 +18,6 @@ import type {
   ApiNotifyPeerType,
   ApiPaidReactionPrivacyType,
   ApiPasskey,
-  ApiPasskeyOption,
   ApiPeerColors,
   ApiPeerNotifySettings,
   ApiPeerPhotos,
@@ -152,19 +151,10 @@ export type GlobalState = {
   auth: {
     isLoggingOut?: boolean;
     state?: ApiUpdateAuthorizationStateType;
-    phoneNumber?: string;
     isLoading?: boolean;
-    isLoadingQrCode?: boolean;
     errorKey?: RegularLangFnParameters;
     rememberMe?: boolean;
     nearestCountry?: string;
-    isCodeViaApp?: boolean;
-    hint?: string;
-    qrCode?: {
-      token: string;
-      expires: number;
-    };
-    passkeyOption?: ApiPasskeyOption;
 
     hasWebAuthTokenFailed?: true;
     hasWebAuthTokenPasswordRequired?: true;

@@ -227,14 +227,6 @@ addActionHandler('setIsUiReady', (global, actions, payload): ActionReturnType =>
   }, tabId);
 });
 
-addActionHandler('setAuthPhoneNumber', (global, actions, payload): ActionReturnType => {
-  const { phoneNumber } = payload;
-
-  return updateAuth(global, {
-    phoneNumber,
-  });
-});
-
 addActionHandler('setAuthRememberMe', (global, actions, payload): ActionReturnType => {
   return updateAuth(global, {
     rememberMe: Boolean(payload.value),

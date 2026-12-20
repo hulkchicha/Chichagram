@@ -3,7 +3,6 @@ import type {
   ApiUpdateAuthorizationState,
   ApiUpdateConnectionState,
   ApiUpdateCurrentUser,
-  ApiUpdatePasskeyOption,
   ApiUpdateServerTimeOffset,
   ApiUpdateSession,
   ApiUpdateUserAlreadyAuthorized,
@@ -62,10 +61,6 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
 
     case 'updateWebAuthTokenFailed':
       onUpdateWebAuthTokenFailed(global);
-      break;
-
-    case 'updatePasskeyOption':
-      onUpdatePasskeyOption(global, update);
       break;
 
     case 'updateConnectionState':
@@ -172,32 +167,6 @@ function onUpdateAuthorizationState<T extends GlobalState>(global: T, update: Ap
       });
       setGlobal(global, { forceOutdated: true });
       break;
-    case 'authorizationStateWaitCode':
-      global = updateAuth(global, {
-        isCodeViaApp: update.isCodeViaApp,
-      });
-      setGlobal(global, { forceOutdated: true });
-      break;
-    case 'authorizationStateWaitPassword':
-      global = updateAuth(global, {
-        hint: update.hint,
-      });
-
-      if (update.noReset) {
-        global = updateAuth(global, {
-          hasWebAuthTokenPasswordRequired: true,
-        });
-      }
-
-      setGlobal(global, { forceOutdated: true });
-      break;
-    case 'authorizationStateWaitQrCode':
-      global = updateAuth(global, {
-        isLoadingQrCode: false,
-        qrCode: update.qrCode,
-      });
-      setGlobal(global, { forceOutdated: true });
-      break;
     case 'authorizationStateReady': {
       if (wasAuthReady) {
         break;
@@ -251,13 +220,6 @@ function onUpdateWebAuthTokenFailed<T extends GlobalState>(global: T) {
 
   global = updateAuth(global, {
     hasWebAuthTokenFailed: true,
-  });
-  setGlobal(global, { forceOutdated: true });
-}
-
-function onUpdatePasskeyOption<T extends GlobalState>(global: T, update: ApiUpdatePasskeyOption) {
-  global = updateAuth(global, {
-    passkeyOption: update.option,
   });
   setGlobal(global, { forceOutdated: true });
 }

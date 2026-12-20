@@ -57,14 +57,10 @@ export type ApiUpdateReady = {
 
 export type ApiUpdateAuthorizationStateType = (
   'authorizationStateLoggingOut' |
-  'authorizationStateWaitPhoneNumber' |
-  'authorizationStateWaitCode' |
-  'authorizationStateWaitPassword' |
-  'authorizationStateWaitRegistration' |
+  'authorizationStateWaitBotToken' |
   'authorizationStateReady' |
   'authorizationStateClosing' |
-  'authorizationStateClosed' |
-  'authorizationStateWaitQrCode'
+  'authorizationStateClosed'
 );
 
 export type ApiUpdateConnectionStateType = (
@@ -76,10 +72,6 @@ export type ApiUpdateConnectionStateType = (
 export type ApiUpdateAuthorizationState = {
   '@type': 'updateAuthorizationState';
   authorizationState: ApiUpdateAuthorizationStateType;
-  isCodeViaApp?: boolean;
-  hint?: string;
-  noReset?: boolean;
-  qrCode?: { token: string; expires: number };
 };
 
 export type ApiUpdateWebAuthTokenFailed = {

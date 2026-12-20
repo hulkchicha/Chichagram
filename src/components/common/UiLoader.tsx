@@ -29,7 +29,6 @@ import styles from './UiLoader.module.scss';
 
 import starIconPath from '../../assets/icons/star/star.webp';
 import lockPreviewPath from '../../assets/lock.png';
-import monkeyPath from '../../assets/monkey.svg';
 import spoilerMaskPath from '../../assets/spoilers/mask.svg';
 import clashgramLogoPath from '../../assets/clashgram-logo.svg';
 
@@ -37,10 +36,7 @@ export type UiLoaderPage =
   'main'
   | 'lock'
   | 'inactive'
-  | 'authCode'
-  | 'authPassword'
-  | 'authPhoneNumber'
-  | 'authQrCode';
+  | 'authBotToken';
 
 type OwnProps = {
   page?: UiLoaderPage;
@@ -88,13 +84,10 @@ const preloadTasks = {
     preloadImage(starIconPath),
     localizationReadyPromise,
   ]),
-  authPhoneNumber: () => Promise.all([
+  authBotToken: () => Promise.all([
     preloadFonts(),
     preloadImage(clashgramLogoPath),
   ]),
-  authCode: () => preloadImage(monkeyPath),
-  authPassword: () => preloadImage(monkeyPath),
-  authQrCode: preloadFonts,
   lock: () => Promise.all([
     preloadFonts(),
     preloadImage(lockPreviewPath),

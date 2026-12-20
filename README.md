@@ -53,6 +53,29 @@ Clashgram is an open-source client for Telegram designed to block telemetry, ret
    ```
    Access the server locally at `http://localhost:1111/`.
 
+### Bot Login (no phone number)
+
+This fork logs in with a **bot token only** — there is no phone-number, SMS-code,
+password, QR-code or passkey login screen anymore.
+
+1. In Telegram, open [@BotFather](https://t.me/BotFather), run `/mybots`, pick your bot,
+   and copy its **API Token** (`123456789:AAE...`).
+2. Open `http://localhost:1111/`, paste the token into the **Bot token** field and
+   click **Log in as bot**.
+3. The session is saved in the browser, so you only enter the token once —
+   until you log out.
+
+Login uses Telegram MTProto `auth.ImportBotAuthorization` with the app's own
+API ID / API hash, so no extra credentials are needed besides the token.
+All other Clashgram features (anti-delete / anti-edit retention, stealth
+read receipts / typing / presence, transcription, protected-media bypass,
+Premium emulation) work unchanged after login.
+
+> **Bot limits (Telegram, not Clashgram):** a bot cannot start a chat with a
+> user first, join a group by itself, make calls, or use secret chats. It can
+> only reply in chats where a user messaged it first or added it. Keep the
+> token secret — anyone with it can control your bot.
+
 ---
 
 ## Local Development & Testing

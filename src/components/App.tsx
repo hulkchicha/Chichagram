@@ -10,7 +10,7 @@ import { forceMutation } from '../lib/fasterdom/stricterdom.ts';
 import { selectActionMessageBg, selectTabState, selectTheme } from '../global/selectors';
 import { selectSharedSettings } from '../global/selectors/sharedState';
 import { IS_TAURI } from '../util/browser/globalEnvironment';
-import { IS_INSTALL_PROMPT_SUPPORTED, PLATFORM_ENV } from '../util/browser/windowEnvironment';
+import { IS_INSTALL_PROMPT_SUPPORTED } from '../util/browser/windowEnvironment';
 import buildClassName from '../util/buildClassName';
 import { applyClashgramGlassTheme } from '../util/clashgramGlass';
 import { setupBeforeInstallPrompt } from '../util/installPrompt';
@@ -83,7 +83,6 @@ const App = ({
   clashgramCustomFont,
 }: StateProps) => {
   const { isMobile } = useAppLayout();
-  const isMobileOs = PLATFORM_ENV === 'iOS' || PLATFORM_ENV === 'Android';
 
   useEffect(() => {
     if (IS_INSTALL_PROMPT_SUPPORTED) {
@@ -199,23 +198,8 @@ const App = ({
     activeKey = AppScreens.lock;
   } else if (authState) {
     switch (authState) {
-      case 'authorizationStateWaitPhoneNumber':
-        page = 'authPhoneNumber';
-        activeKey = AppScreens.auth;
-        break;
-      case 'authorizationStateWaitCode':
-        page = 'authCode';
-        activeKey = AppScreens.auth;
-        break;
-      case 'authorizationStateWaitPassword':
-        page = 'authPassword';
-        activeKey = AppScreens.auth;
-        break;
-      case 'authorizationStateWaitRegistration':
-        activeKey = AppScreens.auth;
-        break;
-      case 'authorizationStateWaitQrCode':
-        page = 'authQrCode';
+      case 'authorizationStateWaitBotToken':
+        page = 'authBotToken';
         activeKey = AppScreens.auth;
         break;
       case 'authorizationStateClosed':
@@ -232,17 +216,8 @@ const App = ({
   } else if (hasPasscode) {
     activeKey = AppScreens.lock;
   } else {
-    page = isMobileOs ? 'authPhoneNumber' : 'authQrCode';
+    page = 'authBotToken';
     activeKey = AppScreens.auth;
-  }
-
-  if (activeKey !== AppScreens.lock
-    && activeKey !== AppScreens.inactive
-    && activeKey !== AppScreens.main
-    && parseInitialLocationHash()?.tgWebAuthToken
-    && !hasWebAuthTokenFailed) {
-    page = 'main';
-    activeKey = AppScreens.main;
   }
 
   useEffect(() => {

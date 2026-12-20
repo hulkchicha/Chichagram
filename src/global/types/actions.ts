@@ -131,15 +131,8 @@ export interface ActionPayloads {
     sessionData?: ApiSessionData;
   };
 
-  // auth
-  setAuthPhoneNumber: { phoneNumber: string };
-  setAuthCode: { code: string };
-  setAuthPassword: { password: string };
-  signUp: {
-    firstName: string;
-    lastName: string;
-  };
-  returnToAuthPhoneNumber: undefined;
+  // auth (bot-token login only — no phone number, code, password or QR)
+  setAuthBotToken: { botToken: string };
   setAuthRememberMe: { value: boolean };
   clearAuthErrorKey: undefined;
   uploadProfilePhoto: {
@@ -150,9 +143,6 @@ export interface ActionPayloads {
     bot?: ApiUser;
     tabId?: number;
   };
-  goToAuthQrCode: undefined;
-  loginWithPasskey: undefined;
-
   // stickers & GIFs
   setStickerSearchQuery: { query?: string } & WithTabId;
   saveGif: {

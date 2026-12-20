@@ -62,13 +62,7 @@ import {
   onAuthError,
   onAuthReady,
   onCurrentUserUpdate,
-  onPasskeyOption,
-  onRequestCode,
-  onRequestPassword,
-  onRequestPhoneNumber,
-  onRequestQrCode,
-  onRequestRegistration,
-  onWebAuthTokenFailed,
+  onRequestBotToken,
 } from './auth';
 import downloadMediaWithClient, { parseMediaUrl } from './media';
 
@@ -213,25 +207,15 @@ function startClient(
   sessionData?: ApiSessionData,
   onConnected?: NoneToVoidFunction,
 ) {
-  const {
-    platform, webAuthToken, mockScenario, accountIds, hasPasskeySupport,
-  } = initialArgs;
+  // Bot-only login: no phone number, code, password, QR or passkey.
+  // The user types a bot token from @BotFather; a saved session (if any)
+  // still logs in automatically without asking for the token again.
+  void initialArgs;
+  void sessionData;
 
   return clientForStart.start({
-    phoneNumber: onRequestPhoneNumber,
-    phoneCode: onRequestCode,
-    password: onRequestPassword,
-    firstAndLastNames: onRequestRegistration,
-    onPasskeyOption,
-    qrCode: onRequestQrCode,
+    botAuthToken: onRequestBotToken,
     onError: onAuthError,
-    initialMethod: platform === 'iOS' || platform === 'Android' ? 'phoneNumber' : 'qrCode',
-    shouldThrowIfUnauthorized: Object.values(sessionData?.keys || {}).length > 0,
-    webAuthToken,
-    webAuthTokenFailed: onWebAuthTokenFailed,
-    mockScenario,
-    accountIds,
-    hasPasskeySupport,
   }, onConnected);
 }
 

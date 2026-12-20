@@ -10,7 +10,7 @@ import type {
   PasswordResult,
   TmpPasswordResult,
   TwoFaParams } from './2fa';
-import type { UserAuthParams } from './auth';
+import type { BotAuthParams } from './auth';
 import type { DownloadFileParams, DownloadFileWithDcParams, DownloadMediaParams } from './downloadFile';
 import type { UploadFileParams } from './uploadFile';
 
@@ -1262,7 +1262,7 @@ class ClashgramClient {
     }
   }
 
-  async start(authParams: UserAuthParams, onConnected?: NoneToVoidFunction) {
+  async start(authParams: BotAuthParams, onConnected?: NoneToVoidFunction) {
     if (!this.isConnected()) {
       await this.connect();
     }
@@ -1270,7 +1270,7 @@ class ClashgramClient {
 
     this.loadConfig();
 
-    if (await checkAuthorization(this, authParams.shouldThrowIfUnauthorized)) {
+    if (await checkAuthorization(this)) {
       return;
     }
 
