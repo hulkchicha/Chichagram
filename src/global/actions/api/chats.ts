@@ -3545,9 +3545,12 @@ async function loadChats(
       const currentIds = global.chats.listIds[listType] || [];
       const mergedIds = [...chatIds, ...currentIds.filter((id) => !chatIds.includes(id))];
       global = replaceChatListIds(global, listType, mergedIds);
-    } else {
+    } else if (chatIds.length || !global.chats.listIds[listType]) {
       global = replaceChatListIds(global, listType, chatIds);
     }
+    // Empty first batch with chats already discovered via updates (bot
+    // accounts cannot fetch the dialog list): keep those chats listed
+    // instead of wiping them.
   } else {
     global = addChatListIds(global, listType, chatIds);
   }

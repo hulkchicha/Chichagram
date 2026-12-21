@@ -137,149 +137,22 @@ export async function fetchChats({
   withPinned?: boolean;
   lastLocalServiceMessageId?: number;
 }): Promise<ChatListData | undefined> {
-  const peer = (offsetPeer && buildInputPeer(offsetPeer.id, offsetPeer.accessHash)) || new GramJs.InputPeerEmpty();
-  // shouldThrow: a swallowed failure here leaves the chat list on an endless
-  // spinner with no error anywhere; let it propagate so it can be shown/retried.
-  const result = await invokeRequest(new GramJs.messages.GetDialogs({
-    hash: DEFAULT_PRIMITIVES.BIGINT,
-    offsetPeer: peer,
-    offsetId: offsetId ?? DEFAULT_PRIMITIVES.INT,
-    limit,
-    offsetDate: offsetDate ?? DEFAULT_PRIMITIVES.INT,
-    folderId: archived ? ARCHIVED_FOLDER_ID : undefined,
-    ...(withPinned && { excludePinned: true }),
-  }), { shouldThrow: true });
-  // Pinned dialogs are best-effort: if this request fails (some accounts,
-  // including bots, cannot load them), the main dialog list must still load.
-  let resultPinned;
-  if (withPinned) {
-    try {
-      resultPinned = await invokeRequest(new GramJs.messages.GetPinnedDialogs({
-        folderId: archived ? ARCHIVED_FOLDER_ID : ALL_FOLDER_ID,
-      }));
-    } catch (err) {
-      resultPinned = undefined;
-    }
-  }
-
-  if (!result || result instanceof GramJs.messages.DialogsNotModified) {
-    return undefined;
-  }
-
-  const messages = (resultPinned ? resultPinned.messages : [])
-    .concat(result.messages)
-    .map(buildApiMessage)
-    .filter(Boolean);
-
-  const peersByKey = preparePeers(result);
-  if (resultPinned) {
-    Object.assign(peersByKey, preparePeers(resultPinned, peersByKey));
-  }
-
-  const chats: ApiChat[] = [];
-  const draftsById: Record<string, ApiDraft> = {};
-  const notifyExceptionById: Record<string, ApiPeerNotifySettings> = {};
-  const threadReadStatesById: Record<string, ThreadReadState> = {};
-  const threadInfos: ApiThreadInfo[] = [];
-
-  const dialogs = (resultPinned?.dialogs || []).concat(result.dialogs);
-
-  const orderedPinnedIds: string[] = [];
-  const lastMessageByChatId: Record<string, number> = {};
-
-  dialogs.forEach((dialog) => {
-    if (
-      !(dialog instanceof GramJs.Dialog)
-      // This request can return dialogs not belonging to specified folder
-      || (!archived && dialog.folderId === ARCHIVED_FOLDER_ID)
-      || (archived && dialog.folderId !== ARCHIVED_FOLDER_ID)
-    ) {
-      return;
-    }
-
-    const peerEntity = peersByKey[getPeerKey(dialog.peer)];
-    const chat = buildApiChatFromDialog(dialog, peerEntity);
-    lastMessageByChatId[chat.id] = dialog.topMessage;
-
-    const isChannel = getEntityTypeById(chat.id) === 'channel';
-    if (dialog.pts && isChannel) {
-      updateChannelState(chat.id, dialog.pts);
-    }
-
-    if (
-      chat.id === SERVICE_NOTIFICATIONS_USER_ID
-      && lastLocalServiceMessageId
-      && (lastLocalServiceMessageId > dialog.topMessage)
-    ) {
-      lastMessageByChatId[chat.id] = lastLocalServiceMessageId;
-    }
-
-    chat.isListed = true;
-
-    chats.push(chat);
-
-    const notifySettings = buildApiPeerNotifySettings(dialog.notifySettings);
-    if (Object.values(omitUndefined(notifySettings)).length) {
-      notifyExceptionById[chat.id] = notifySettings;
-
-      if (notifySettings.mutedUntil) {
-        scheduleMutedChatUpdate(chat.id, notifySettings.mutedUntil, sendApiUpdate);
-      }
-    }
-
-    if (withPinned && dialog.pinned) {
-      orderedPinnedIds.push(chat.id);
-    }
-
-    if (dialog.draft) {
-      const draft = buildMessageDraft(dialog.draft);
-      if (draft) {
-        draftsById[chat.id] = draft;
-      }
-    }
-
-    const readState = buildThreadReadState(dialog);
-    threadReadStatesById[chat.id] = readState;
-
-    const threadInfo = buildApiThreadInfoFromDialog(chat.id, dialog);
-    threadInfos.push(threadInfo);
-  });
-
-  const chatIds = chats.map((chat) => chat.id);
-
-  const users = result.users.map(buildApiUser).filter(Boolean);
-  const userStatusesById = buildApiUserStatuses((resultPinned?.users || []).concat(result.users));
-
-  let totalChatCount: number;
-  if (result instanceof GramJs.messages.DialogsSlice) {
-    totalChatCount = result.count;
-  } else {
-    totalChatCount = chatIds.length;
-  }
-
-  const lastDialog = chats[chats.length - 1];
-  const lastMessageId = lastMessageByChatId[lastDialog?.id];
-  const nextOffsetId = lastMessageId;
-  const nextOffsetPeerId = lastDialog?.id;
-  const nextOffsetDate = messages.reverse()
-    .find((message) => message.chatId === lastDialog?.id && message.id === lastMessageId)?.date;
-
+  // Bot-token rule: messages.getDialogs is user-only — a bot session gets
+  // BOT_METHOD_INVALID, and there is no dialog-list request a bot can make.
+  // The list therefore starts empty (but loaded, so no endless spinner) and
+  // dialogs are added as messages arrive via updates; see the apiUpdaters.
   return {
-    chatIds,
-    chats,
-    users,
-    userStatusesById,
-    draftsById,
-    orderedPinnedIds: withPinned ? orderedPinnedIds : undefined,
-    totalChatCount,
-    lastMessageByChatId,
-    messages,
-    notifyExceptionById,
-    nextOffsetId,
-    nextOffsetPeerId,
-    nextOffsetDate,
-    threadReadStatesById,
-    threadInfos,
+    chatIds: [],
+    chats: [],
+    users: [],
+    userStatusesById: {},
+    draftsById: {},
+    threadInfos: [],
+    orderedPinnedIds: undefined,
+    totalChatCount: 0,
+    messages: [],
+    notifyExceptionById: {},
+    lastMessageByChatId: {},
   };
 }
 
@@ -298,106 +171,25 @@ export async function fetchSavedChats({
   offsetId?: number;
   withPinned?: boolean;
 }): Promise<ChatListData | undefined> {
-  const isMonoforum = 'title' in parentPeer;
-  const inputParentPeer = isMonoforum ? buildInputPeer(parentPeer.id, parentPeer.accessHash) : undefined;
-  const peer = (offsetPeer && buildInputPeer(offsetPeer.id, offsetPeer.accessHash)) || new GramJs.InputPeerEmpty();
-  const result = await invokeRequest(new GramJs.messages.GetSavedDialogs({
-    offsetPeer: peer,
-    offsetId: offsetId ?? DEFAULT_PRIMITIVES.INT,
-    parentPeer: inputParentPeer,
-    limit,
-    offsetDate: offsetDate ?? DEFAULT_PRIMITIVES.INT,
-    hash: DEFAULT_PRIMITIVES.BIGINT,
-    ...(withPinned && { excludePinned: true }),
-  }));
-  const resultPinned = withPinned
-    ? await invokeRequest(new GramJs.messages.GetPinnedSavedDialogs())
-    : undefined;
-
-  if (!result || result instanceof GramJs.messages.SavedDialogsNotModified) {
-    return undefined;
-  }
-
-  const hasPinned = resultPinned && !(resultPinned instanceof GramJs.messages.SavedDialogsNotModified);
-
-  const messages = (hasPinned ? resultPinned.messages : [])
-    .concat(result.messages)
-    .map(buildApiMessage)
-    .filter(Boolean);
-
-  const peersByKey = preparePeers(result);
-  if (hasPinned) {
-    Object.assign(peersByKey, preparePeers(resultPinned, peersByKey));
-  }
-
-  const dialogs = (hasPinned ? resultPinned.dialogs : []).concat(result.dialogs);
-
-  const chatIds: string[] = [];
-  const orderedPinnedIds: string[] = [];
-  const lastMessageByChatId: Record<string, number> = {};
-  const threadInfos: ApiThreadInfo[] = [];
-
-  const chats: ApiChat[] = [];
-
-  dialogs.forEach((dialog) => {
-    if (dialog instanceof GramJs.MonoForumDialog) {
-      return;
-    }
-
-    const peerEntity = peersByKey[getPeerKey(dialog.peer)];
-    const chat = buildApiChatFromSavedDialog(dialog, peerEntity);
-    const chatId = getApiChatIdFromMtpPeer(dialog.peer);
-
-    chatIds.push(chatId);
-    if (withPinned && dialog.pinned) {
-      orderedPinnedIds.push(chatId);
-    }
-
-    lastMessageByChatId[chatId] = dialog.topMessage;
-
-    chats.push(chat);
-
-    const threadInfo = buildApiThreadInfoFromDialog(parentPeer.id, dialog);
-    threadInfos.push(threadInfo);
-  });
-
-  const users = result.users.map(buildApiUser).filter(Boolean);
-  const userStatusesById = buildApiUserStatuses((hasPinned ? resultPinned.users : [])
-    .concat(result.users));
-
-  let totalChatCount: number;
-  if (result instanceof GramJs.messages.SavedDialogsSlice) {
-    totalChatCount = result.count;
-  } else {
-    totalChatCount = chatIds.length;
-  }
-
-  const lastDialog = chats[chats.length - 1];
-  const lastMessageId = lastMessageByChatId[lastDialog?.id];
-  const nextOffsetId = lastMessageId;
-  const nextOffsetPeerId = lastDialog?.id;
-  const nextOffsetDate = messages.reverse()
-    .find((message) => message.chatId === lastDialog?.id && message.id === lastMessageId)?.date;
-
+  // Bot-token rule: messages.getSavedDialogs is user-only, like getDialogs.
+  // Return an empty, loaded list; saved dialogs cannot be fetched by a bot.
   return {
-    chatIds,
-    chats,
-    users,
-    userStatusesById,
-    orderedPinnedIds: withPinned ? orderedPinnedIds : undefined,
-    totalChatCount,
-    lastMessageByChatId,
-    messages,
+    chatIds: [],
+    chats: [],
+    users: [],
+    userStatusesById: {},
     draftsById: {},
+    threadInfos: [],
+    orderedPinnedIds: undefined,
+    totalChatCount: 0,
+    messages: [],
     notifyExceptionById: {},
-    nextOffsetId,
-    nextOffsetPeerId,
-    nextOffsetDate,
-    threadInfos,
+    lastMessageByChatId: {},
   };
 }
 
 const fullChatRequestDedupe = new Map<string, Promise<FullChatData | undefined>>();
+
 export async function fetchFullChat(chat: ApiChat) {
   const { id } = chat;
 
@@ -1229,23 +1021,16 @@ export async function fetchPinnedDialogs({
   listType,
 }: {
   listType: ChatListType;
-}) {
-  const result = await invokeRequest(new GramJs.messages.GetPinnedDialogs({
-    folderId: listType === 'archived' ? ARCHIVED_FOLDER_ID : ALL_FOLDER_ID,
-  }));
-
-  if (!result) {
-    return undefined;
-  }
-
-  const { dialogs, messages, chats, users } = result;
-
-  return {
-    dialogIds: dialogs.map((dialog) => getApiChatIdFromMtpPeer(dialog.peer)),
-    messages: messages.map((message) => buildApiMessage(message)).filter(Boolean),
-    chats: chats.map((chat) => buildApiChatFromPreview(chat)).filter(Boolean),
-    users: users.map((user) => buildApiUser(user)).filter(Boolean),
-  };
+}): Promise<{
+  dialogIds: string[];
+  messages: ApiMessage[];
+  chats: ApiChat[];
+  users: ApiUser[];
+} | undefined> {
+  // Bot-token rule: messages.getPinnedDialogs is user-only; bots have no
+  // pinned-dialog list to fetch.
+  void listType;
+  return undefined;
 }
 
 export async function fetchRecommendedChatFolders() {

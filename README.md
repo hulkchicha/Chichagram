@@ -75,6 +75,13 @@ Premium emulation) work unchanged after login.
 > user first, join a group by itself, make calls, or use secret chats. It can
 > only reply in chats where a user messaged it first or added it. Keep the
 > token secret — anyone with it can control your bot.
+>
+> Telegram also marks `messages.getDialogs` and `messages.getHistory` as
+> user-only, so a bot session cannot fetch the dialog list or old chat
+> history (`BOT_METHOD_INVALID`). Chats therefore appear in the list as
+> messages arrive (including recent ones recovered via `updates.getDifference`
+> after login), and a chat shows the messages received while logged in plus
+> that recovered slice — not the full history.
 
 ---
 

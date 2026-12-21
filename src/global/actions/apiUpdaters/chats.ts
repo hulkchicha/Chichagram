@@ -82,10 +82,13 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
       setGlobal(global);
 
       const updatedChat = selectChat(global, update.id);
-      if (!update.noTopChatsRequest && !selectIsChatListed(global, update.id)
-        && !updatedChat?.isNotJoined) {
-        // Reload top chats to update chat listing
-        actions.loadTopChats();
+      const chatMessages = selectChatMessages(global, update.id);
+      if (!selectIsChatListed(global, update.id) && !updatedChat?.isNotJoined
+        && chatMessages && Object.keys(chatMessages).length) {
+        // Bot accounts cannot reload the dialog list (messages.getDialogs is
+        // user-only), so a chat discovered via updates is listed directly.
+        global = addChatListIds(global, 'active', [update.id]);
+        setGlobal(global);
       }
 
       if (update.chat.id) {
