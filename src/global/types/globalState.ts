@@ -211,6 +211,9 @@ export type GlobalState = {
       archived?: boolean;
       saved?: boolean;
     };
+    // Last chat-list load failure, shown in the list area so bot accounts
+    // (and debugging) can see why the list is not loading.
+    loadError?: string;
     lastMessageIds: {
       all?: Record<string, number>;
       saved?: Record<string, number>;

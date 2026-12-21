@@ -20,6 +20,7 @@ import { getOrderKey, getPinnedChatsCount } from '../../../util/folderManager';
 import { ARCHIVE_ANIMATION_ID } from './hooks';
 
 import usePeerStoriesPolling from '../../../hooks/polling/usePeerStoriesPolling';
+import useSelector from '../../../hooks/data/useSelector';
 import useTopOverscroll from '../../../hooks/scroll/useTopOverscroll';
 import { useFolderManagerForOrderedIds } from '../../../hooks/useFolderManager';
 import { useHotkeys } from '../../../hooks/useHotkeys';
@@ -58,6 +59,8 @@ type OwnProps = {
 
 const INTERSECTION_THROTTLE = 200;
 const RESERVED_HOTKEYS = new Set(['9', '0']);
+
+const selectChatListLoadError = (global: GlobalState) => global.chats.loadError;
 
 const ChatList = ({
   className,
@@ -100,6 +103,7 @@ const ChatList = ({
 
   const orderedIds = useFolderManagerForOrderedIds(resolvedFolderId);
   usePeerStoriesPolling(orderedIds);
+  const loadError = useSelector(selectChatListLoadError);
 
   const chatsHeight = (orderedIds?.length || 0) * CHAT_HEIGHT_PX;
   const archiveHeight = shouldDisplayArchive
@@ -274,7 +278,14 @@ const ChatList = ({
           />
         )
       ) : (
-        <Loading key="loading" />
+        <div key="loading">
+          <Loading />
+          {loadError && (
+            <p style="color: #e53935; padding: 1rem; text-align: center; word-break: break-word;">
+              {`Chat list failed to load: ${loadError}`}
+            </p>
+          )}
+        </div>
       )}
     </InfiniteScroll>
   );

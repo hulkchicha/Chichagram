@@ -584,14 +584,29 @@ addActionHandler('loadAllChats', async (global, actions, payload): Promise<void>
     }
 
     // A failed batch (e.g. a transient network error on first load) used to
-    // stop the whole list from ever loading; retry it instead.
+    // stop the whole list from ever loading; retry it instead. The error is
+    // kept in state so the list area can show why it is not loading.
     let result;
     try {
       result = await loadChats(
         listType,
         true,
       );
+      global = getGlobal();
+      if (global.chats.loadError) {
+        global = { ...global, chats: { ...global.chats, loadError: undefined } };
+        setGlobal(global);
+      }
     } catch (err) {
+      global = getGlobal();
+      global = {
+        ...global,
+        chats: {
+          ...global.chats,
+          loadError: err instanceof Error ? err.message : String(err),
+        },
+      };
+      setGlobal(global);
       await pause(2000);
       continue;
     }
