@@ -138,6 +138,8 @@ export async function fetchChats({
   lastLocalServiceMessageId?: number;
 }): Promise<ChatListData | undefined> {
   const peer = (offsetPeer && buildInputPeer(offsetPeer.id, offsetPeer.accessHash)) || new GramJs.InputPeerEmpty();
+  // shouldThrow: a swallowed failure here leaves the chat list on an endless
+  // spinner with no error anywhere; let it propagate so it can be shown/retried.
   const result = await invokeRequest(new GramJs.messages.GetDialogs({
     hash: DEFAULT_PRIMITIVES.BIGINT,
     offsetPeer: peer,
@@ -146,7 +148,7 @@ export async function fetchChats({
     offsetDate: offsetDate ?? DEFAULT_PRIMITIVES.INT,
     folderId: archived ? ARCHIVED_FOLDER_ID : undefined,
     ...(withPinned && { excludePinned: true }),
-  }));
+  }), { shouldThrow: true });
   // Pinned dialogs are best-effort: if this request fails (some accounts,
   // including bots, cannot load them), the main dialog list must still load.
   let resultPinned;
