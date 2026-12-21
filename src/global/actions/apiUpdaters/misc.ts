@@ -9,6 +9,7 @@ import {
   addChats,
   addStoriesForPeer,
   addUsers,
+  ensureChatListed,
   removeBlockedUser,
   removePeerStory,
   replaceWebPage,
@@ -22,6 +23,7 @@ import {
 import { updateTabState } from '../../reducers/tabs';
 import { updateThreadInfo } from '../../reducers/threads';
 import {
+  selectChatMessages,
   selectPeer,
   selectPeerStories,
   selectPeerStory,
@@ -36,6 +38,18 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
       } = update;
       if (users) global = addUsers(global, users);
       if (chats) global = addChats(global, chats);
+      if (users) {
+        // Bot accounts cannot fetch the dialog list, so a private chat is
+        // listed once its user entity and a local message both exist
+        // (whichever of the two arrived second triggers the listing).
+        Object.keys(users).forEach((userId) => {
+          if (userId === global.currentUserId) return;
+          const chatMessages = selectChatMessages(global, userId);
+          if (chatMessages && Object.keys(chatMessages).length) {
+            global = ensureChatListed(global, userId);
+          }
+        });
+      }
       if (threadInfos) {
         threadInfos.forEach((threadInfo) => {
           global = updateThreadInfo(global, threadInfo);

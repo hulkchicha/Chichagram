@@ -113,6 +113,30 @@ export function addChatListIds<T extends GlobalState>(
   ]);
 }
 
+// Bot accounts cannot fetch the dialog list (messages.getDialogs is
+// user-only), so a chat is listed when a message arrives in it. A private
+// chat entity normally comes from that same dialog list; synthesize it from
+// the user entity if it does not exist yet, otherwise the folder manager
+// drops the listed id and the chat never shows.
+export function ensureChatListed<T extends GlobalState>(global: T, chatId: string): T {
+  if (!global.chats.byId[chatId]) {
+    const user = global.users.byId[chatId];
+    if (user) {
+      global = updateChat(global, chatId, {
+        id: chatId,
+        type: 'chatTypePrivate',
+        title: [user.firstName, user.lastName].filter(Boolean).join(' '),
+        accessHash: user.accessHash,
+        usernames: user.usernames,
+        hasUsername: user.hasUsername,
+        isVerified: user.isVerified,
+      });
+    }
+  }
+
+  return addChatListIds(global, 'active', [chatId]);
+}
+
 export function replaceChats<T extends GlobalState>(global: T, newById: Record<string, ApiChat>): T {
   return {
     ...global,

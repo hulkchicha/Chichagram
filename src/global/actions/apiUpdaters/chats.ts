@@ -15,6 +15,7 @@ import {
   addUnreadMentions,
   deleteChatMessages,
   deletePeerPhoto,
+  ensureChatListed,
   leaveChat,
   removeUnreadMentions,
   replaceChatMessages,
@@ -87,7 +88,7 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
         && chatMessages && Object.keys(chatMessages).length) {
         // Bot accounts cannot reload the dialog list (messages.getDialogs is
         // user-only), so a chat discovered via updates is listed directly.
-        global = addChatListIds(global, 'active', [update.id]);
+        global = ensureChatListed(global, update.id);
         setGlobal(global);
       }
 

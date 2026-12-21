@@ -42,7 +42,7 @@ import {
   setGlobal,
 } from '../../index';
 import {
-  addChatListIds,
+  ensureChatListed,
   addMessages,
   addViewportId,
   clearMessageSummary,
@@ -350,7 +350,7 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
       // Bot accounts cannot reload the dialog list (messages.getDialogs is
       // user-only), so list the chat directly when a message arrives in it.
       if (!isLocal && !chat?.isNotJoined && !selectIsChatListed(global, chatId)) {
-        global = addChatListIds(global, 'active', [chatId]);
+        global = ensureChatListed(global, chatId);
         setGlobal(global);
       }
 
@@ -694,7 +694,7 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
       // Bot accounts cannot reload the dialog list (messages.getDialogs is
       // user-only), so list the chat directly when a message is sent in it.
       if (!chat?.isNotJoined && !selectIsChatListed(global, chatId)) {
-        global = addChatListIds(global, 'active', [chatId]);
+        global = ensureChatListed(global, chatId);
       }
 
       if (selectIsChatWithSelf(global, chatId)) {
