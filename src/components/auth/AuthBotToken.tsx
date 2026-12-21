@@ -6,6 +6,7 @@ import { getActions, withGlobal } from '../../global';
 import type { GlobalState } from '../../global/types';
 
 import useLastCallback from '../../hooks/useLastCallback';
+import { BOT_TOKEN_STORAGE_KEY } from '../../util/botApiPolling';
 
 import Button from '../ui/Button';
 import InputText from '../ui/InputText';
@@ -56,6 +57,9 @@ const AuthBotToken = ({
       return;
     }
 
+    // Kept on this device only, so the Bot API inbox polling can run after
+    // login (bot sessions cannot fetch dialogs/history over MTProto).
+    localStorage.setItem(BOT_TOKEN_STORAGE_KEY, token);
     setAuthBotToken({ botToken: token });
   }
 
