@@ -60,6 +60,18 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      - name: Use Website Logo as App Icon
+        run: |
+          LOGO=public/icon-512x512.png
+          RES=android/app/src/main/res
+          rm -f $RES/mipmap-anydpi-v26/ic_launcher.xml $RES/mipmap-anydpi-v26/ic_launcher_round.xml
+          for pair in "mdpi 48" "hdpi 72" "xhdpi 96" "xxhdpi 144" "xxxhdpi 192"; do
+            set -- $pair
+            convert $LOGO -resize ${2}x${2} $RES/mipmap-$1/ic_launcher.png
+            convert $LOGO -resize ${2}x${2} $RES/mipmap-$1/ic_launcher_round.png
+            convert $LOGO -resize ${2}x${2} $RES/mipmap-$1/ic_launcher_foreground.png
+          done
+
       - name: Build Android Debug APK
         run: |
           cd android
