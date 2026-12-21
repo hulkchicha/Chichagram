@@ -62,6 +62,7 @@ jobs:
 
       - name: Use Website Logo as App Icon
         run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
           LOGO=public/icon-512x512.png
           RES=android/app/src/main/res
           rm -f $RES/mipmap-anydpi-v26/ic_launcher.xml $RES/mipmap-anydpi-v26/ic_launcher_round.xml
