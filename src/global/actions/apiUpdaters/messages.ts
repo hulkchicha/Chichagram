@@ -113,6 +113,7 @@ import {
   selectThreadReadState,
 } from '../../selectors/threads';
 import { selectSharedSettings } from '../../selectors/sharedState';
+import { persistOutgoingMessage } from '../../../util/botApiPolling';
 
 const ANIMATION_DELAY = 350;
 const SNAP_ANIMATION_DELAY = 1000;
@@ -671,6 +672,7 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
 
       const newMessage = selectChatMessage(global, chatId, message.id)!;
       global = updateChatLastMessage(global, chatId, newMessage);
+      persistOutgoingMessage(newMessage);
 
       const thread = selectThreadByMessage(global, message);
       // For some reason Clashgram requires to manually mark outgoing thread messages read

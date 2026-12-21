@@ -6,12 +6,17 @@ import type { RequiredGlobalActions } from '../global';
 // delivery to a bot session is unreliable when other sessions exist.
 // As a dependable inbox, poll the Bot API `getUpdates` through the owner's
 // backend proxy and feed each update into the normal update pipeline, which
-// lists the chat and stores the message.
+// lists the chat and stores the message. Discovered users/chats/messages are
+// persisted in localStorage and restored on load, so a page refresh (or app
+// restart) does not lose the chat list; they are gone only when site/app
+// data is cleared.
 const BACKEND_URL = 'https://backend-api-indol-ten.vercel.app';
 export const BOT_TOKEN_STORAGE_KEY = 'chichagramBotToken';
 const OFFSET_STORAGE_KEY = 'chichagramBotApiOffset';
+const INBOX_STORAGE_KEY = 'chichagramBotInbox';
 const POLL_INTERVAL_MS = 3000;
 const ERROR_BACKOFF_MS = 10000;
+const MAX_STORED_MESSAGES = 1000;
 
 type BotApiUser = {
   id: number;
@@ -53,7 +58,15 @@ type BotApiUpdate = {
   channel_post?: BotApiMessage;
 };
 
+type StoredInbox = {
+  botId: string;
+  users: Record<string, ApiUser>;
+  chats: Record<string, ApiChat>;
+  messages: ApiMessage[];
+};
+
 let isStarted = false;
+let currentBotId: string | undefined;
 
 export function startBotApiPolling(actions: RequiredGlobalActions) {
   if (isStarted) return;
@@ -62,7 +75,84 @@ export function startBotApiPolling(actions: RequiredGlobalActions) {
   if (!token) return;
 
   isStarted = true;
+  currentBotId = token.split(':')[0];
+  restoreInbox(actions);
+  requestNotificationPermission();
   void pollLoop(actions, token);
+}
+
+function loadInbox(): StoredInbox | undefined {
+  try {
+    const raw = localStorage.getItem(INBOX_STORAGE_KEY);
+    if (!raw) return undefined;
+    const inbox = JSON.parse(raw) as StoredInbox;
+    if (!currentBotId || inbox.botId !== currentBotId) {
+      // A different bot logged in: the old inbox and offset do not apply.
+      localStorage.removeItem(INBOX_STORAGE_KEY);
+      localStorage.removeItem(OFFSET_STORAGE_KEY);
+      return undefined;
+    }
+    return inbox;
+  } catch (err) {
+    return undefined;
+  }
+}
+
+function saveInbox(inbox: StoredInbox) {
+  try {
+    localStorage.setItem(INBOX_STORAGE_KEY, JSON.stringify(inbox));
+  } catch (err) {
+    // Storage full/unavailable: inbox simply will not persist.
+  }
+}
+
+function restoreInbox(actions: RequiredGlobalActions) {
+  const inbox = loadInbox();
+  if (!inbox) return;
+
+  actions.apiUpdate({
+    '@type': 'updateEntities',
+    users: Object.keys(inbox.users).length ? inbox.users : undefined,
+    chats: Object.keys(inbox.chats).length ? inbox.chats : undefined,
+  });
+
+  inbox.messages.forEach((message) => {
+    actions.apiUpdate({
+      '@type': 'updateMessage',
+      id: message.id,
+      chatId: message.chatId,
+      message,
+      isFromNew: true,
+      isFull: true,
+    });
+  });
+}
+
+function persistMessage(
+  message: ApiMessage,
+  users: Record<string, ApiUser>,
+  chats: Record<string, ApiChat>,
+) {
+  if (!currentBotId) return;
+
+  const inbox = loadInbox() || {
+    botId: currentBotId, users: {}, chats: {}, messages: [],
+  };
+  Object.assign(inbox.users, users);
+  Object.assign(inbox.chats, chats);
+  if (!inbox.messages.some((m) => m.chatId === message.chatId && m.id === message.id)) {
+    inbox.messages.push(message);
+    if (inbox.messages.length > MAX_STORED_MESSAGES) {
+      inbox.messages = inbox.messages.slice(-MAX_STORED_MESSAGES);
+    }
+  }
+  saveInbox(inbox);
+}
+
+// Outgoing messages sent from this client are persisted too, so a refresh
+// does not drop the bot's own replies from the restored history.
+export function persistOutgoingMessage(message: ApiMessage) {
+  persistMessage(message, {}, {});
 }
 
 async function pollLoop(actions: RequiredGlobalActions, token: string) {
@@ -156,6 +246,8 @@ function applyBotApiMessage(actions: RequiredGlobalActions, botMessage: BotApiMe
     },
   };
 
+  persistMessage(message, users, chats);
+
   actions.apiUpdate({
     '@type': 'updateMessage',
     id: message.id,
@@ -164,6 +256,8 @@ function applyBotApiMessage(actions: RequiredGlobalActions, botMessage: BotApiMe
     isFromNew: true,
     isFull: true,
   });
+
+  notifyNewMessage(chat, from, text);
 }
 
 function mediaPlaceholder(message: BotApiMessage): string {
@@ -175,4 +269,49 @@ function mediaPlaceholder(message: BotApiMessage): string {
   if (message.audio) return '[Audio]';
   if (message.animation) return '[GIF]';
   return '[Message]';
+}
+
+// Notifications: Capacitor local notifications inside the Android app,
+// Web Notifications in the browser. Fires only while the app/page is alive
+// in the background; a fully killed app needs server push (FCM).
+type CapacitorLocalNotifications = {
+  requestPermissions: () => Promise<unknown>;
+  schedule: (options: {
+    notifications: { id: number; title: string; body: string }[];
+  }) => Promise<unknown>;
+};
+
+function getCapacitorLocalNotifications(): CapacitorLocalNotifications | undefined {
+  const capacitor = (window as any).Capacitor;
+  return capacitor?.Plugins?.LocalNotifications;
+}
+
+function requestNotificationPermission() {
+  const localNotifications = getCapacitorLocalNotifications();
+  if (localNotifications) {
+    void localNotifications.requestPermissions().catch(() => undefined);
+  } else if ('Notification' in window && Notification.permission === 'default') {
+    void Notification.requestPermission().catch(() => undefined);
+  }
+}
+
+function notifyNewMessage(chat: BotApiChat, from: BotApiUser | undefined, text: string) {
+  if (!document.hidden) return;
+
+  const title = chat.type === 'private'
+    ? [from?.first_name, from?.last_name].filter(Boolean).join(' ') || 'New message'
+    : chat.title || 'New message';
+
+  const localNotifications = getCapacitorLocalNotifications();
+  if (localNotifications) {
+    void localNotifications.schedule({
+      notifications: [{
+        id: Math.floor(Math.random() * 2147483647),
+        title,
+        body: text,
+      }],
+    }).catch(() => undefined);
+  } else if ('Notification' in window && Notification.permission === 'granted') {
+    new Notification(title, { body: text });
+  }
 }
