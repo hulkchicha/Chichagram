@@ -71,6 +71,14 @@ const selectChatListDebug = (global: GlobalState) => [
   `msgChats:${Object.keys(global.messages.byChatId).length}`,
   `conn:${global.connectionState || '-'}`,
   `auth:${global.auth.state || '-'}`,
+  `inbox:${(() => {
+    try {
+      return JSON.parse(localStorage.getItem('chichagramBotInbox') || '{}').messages?.length || 0;
+    } catch (err) {
+      return -1;
+    }
+  })()}`,
+  `tok:${localStorage.getItem('chichagramBotToken') ? 1 : 0}`,
 ].join(' ');
 
 const ChatList = ({

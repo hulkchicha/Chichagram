@@ -10,6 +10,7 @@ import {
   MEDIA_PROGRESSIVE_CACHE_NAME,
 } from '../../../config';
 import { updateAppBadge } from '../../../util/appBadge';
+import { clearBotStorage } from '../../../util/botApiPolling';
 import { PASSCODE_IDB_STORE } from '../../../util/browser/idb';
 import {
   IS_WEBAUTHN_SUPPORTED,
@@ -168,6 +169,7 @@ addActionHandler('requestChannelDifference', (global, actions, payload): ActionR
 addActionHandler('reset', (global, actions): ActionReturnType => {
   clearStoredSession(ACCOUNT_SLOT);
   clearEncryptedSession();
+  clearBotStorage();
 
   localStorage.removeItem('clashgramPasscodeHash');
   localStorage.removeItem('clashgramRecoveryPasscodeHash');

@@ -6,7 +6,7 @@ import type { ActionReturnType, GlobalState } from '../../types';
 import { MAIN_THREAD_ID } from '../../../api/types';
 
 import { DEBUG, MESSAGE_LIST_SLICE, SERVICE_NOTIFICATIONS_USER_ID } from '../../../config';
-import { startBotApiPolling } from '../../../util/botApiPolling';
+import { restoreBotInbox, startBotApiPolling } from '../../../util/botApiPolling';
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
 import { init as initFolderManager } from '../../../util/folderManager';
 import {
@@ -86,6 +86,8 @@ addActionHandler('sync', (global, actions): ActionReturnType => {
     listType: 'active',
     whenFirstBatchDone: async () => {
       await loadAndReplaceMessages(global, actions);
+      // Sync may have reset message state; bring back persisted bot chats.
+      restoreBotInbox(actions);
 
       global = getGlobal();
       global = {

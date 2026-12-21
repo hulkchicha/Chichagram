@@ -1,5 +1,6 @@
 import type { ApiChat, ApiMessage, ApiUser } from '../api/types';
 import type { RequiredGlobalActions } from '../global';
+import { getCurrentTabId } from './establishMultitabRole';
 
 // Bot accounts cannot fetch the dialog list or history over MTProto
 // (messages.getDialogs / getHistory are user-only), and MTProto update
@@ -76,7 +77,7 @@ export function startBotApiPolling(actions: RequiredGlobalActions) {
 
   isStarted = true;
   currentBotId = token.split(':')[0];
-  restoreInbox(actions);
+  restoreBotInbox(actions);
   requestNotificationPermission();
   void pollLoop(actions, token);
 }
@@ -106,7 +107,11 @@ function saveInbox(inbox: StoredInbox) {
   }
 }
 
-function restoreInbox(actions: RequiredGlobalActions) {
+// Restores persisted chats/messages into global state. Called on polling
+// start and again after sync finishes, because sync may reset message state
+// (resetMessages) when a chat was open. Idempotent: already-known messages
+// are deduped by the update pipeline.
+export function restoreBotInbox(actions: RequiredGlobalActions) {
   const inbox = loadInbox();
   if (!inbox) return;
 
@@ -126,6 +131,41 @@ function restoreInbox(actions: RequiredGlobalActions) {
       isFull: true,
     });
   });
+
+  // Force chat entity creation + listing for every restored chat, even if
+  // its messages were already in state (dedupe would skip the new-message
+  // path that normally lists the chat).
+  const chatIds = new Set(inbox.messages.map((message) => message.chatId));
+  chatIds.forEach((chatId) => {
+    const storedChat = inbox.chats[chatId];
+    const user = inbox.users[chatId];
+    actions.apiUpdate({
+      '@type': 'updateChat',
+      id: chatId,
+      chat: storedChat || {
+        id: chatId,
+        type: 'chatTypePrivate',
+        title: [user?.firstName, user?.lastName].filter(Boolean).join(' '),
+      },
+    });
+  });
+}
+
+// Deleting a chat must also drop it from the persisted inbox, otherwise the
+// next restore would bring it back.
+export function removeChatFromInbox(chatId: string) {
+  const inbox = loadInbox();
+  if (!inbox) return;
+  inbox.messages = inbox.messages.filter((message) => message.chatId !== chatId);
+  delete inbox.chats[chatId];
+  saveInbox(inbox);
+}
+
+// Signing out removes the stored bot token and inbox from this device.
+export function clearBotStorage() {
+  localStorage.removeItem(BOT_TOKEN_STORAGE_KEY);
+  localStorage.removeItem(OFFSET_STORAGE_KEY);
+  localStorage.removeItem(INBOX_STORAGE_KEY);
 }
 
 function persistMessage(
@@ -257,7 +297,7 @@ function applyBotApiMessage(actions: RequiredGlobalActions, botMessage: BotApiMe
     isFull: true,
   });
 
-  notifyNewMessage(chat, from, text);
+  notifyNewMessage(actions, chat, from, text);
 }
 
 function mediaPlaceholder(message: BotApiMessage): string {
@@ -295,12 +335,25 @@ function requestNotificationPermission() {
   }
 }
 
-function notifyNewMessage(chat: BotApiChat, from: BotApiUser | undefined, text: string) {
-  if (!document.hidden) return;
-
+function notifyNewMessage(
+  actions: RequiredGlobalActions,
+  chat: BotApiChat,
+  from: BotApiUser | undefined,
+  text: string,
+) {
   const title = chat.type === 'private'
     ? [from?.first_name, from?.last_name].filter(Boolean).join(' ') || 'New message'
     : chat.title || 'New message';
+
+  if (!document.hidden) {
+    // In-app toast so it is obvious whose new message just arrived.
+    actions.showNotification({
+      title,
+      message: text,
+      tabId: getCurrentTabId(),
+    });
+    return;
+  }
 
   const localNotifications = getCapacitorLocalNotifications();
   if (localNotifications) {

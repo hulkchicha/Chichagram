@@ -34,6 +34,7 @@ import {
   TOPICS_SLICE_SECOND_LOAD,
 } from '../../../config';
 import { copyTextToClipboard } from '../../../util/clipboard';
+import { removeChatFromInbox } from '../../../util/botApiPolling';
 import { formatShareText, processDeepLink } from '../../../util/deeplink';
 import { isDeepLink } from '../../../util/deepLinkParser';
 import { isUserId } from '../../../util/entities/ids';
@@ -966,6 +967,7 @@ addActionHandler('deleteChat', (global, actions, payload): ActionReturnType => {
 
   global = leaveChat(global, chatId);
   setGlobal(global);
+  removeChatFromInbox(chatId);
 
   if (selectCurrentMessageList(global, tabId)?.chatId === chatId) {
     actions.openChat({ id: undefined, tabId });

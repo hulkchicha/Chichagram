@@ -43,6 +43,7 @@ import {
   TON_CURRENCY_CODE,
 } from '../../../config';
 import { ensureProtocol, isMixedScriptUrl } from '../../../util/browser/url';
+import { removeChatFromInbox } from '../../../util/botApiPolling';
 import { IS_IOS } from '../../../util/browser/windowEnvironment';
 import { copyTextToClipboardFromPromise } from '../../../util/clipboard';
 import { isDeepLink } from '../../../util/deepLinkParser';
@@ -1215,6 +1216,7 @@ addActionHandler('deleteHistory', async (global, actions, payload): Promise<void
     return;
   }
 
+  removeChatFromInbox(chatId);
   await callApi('deleteHistory', { chat, shouldDeleteForAll });
 
   global = getGlobal();
