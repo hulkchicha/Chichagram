@@ -62,6 +62,17 @@ const RESERVED_HOTKEYS = new Set(['9', '0']);
 
 const selectChatListLoadError = (global: GlobalState) => global.chats.loadError;
 
+// Temporary bot-mode diagnostics shown while the list is empty, so a
+// screenshot reveals where the update -> list chain breaks.
+const selectChatListDebug = (global: GlobalState) => [
+  `chats:${Object.keys(global.chats.byId).length}`,
+  `users:${Object.keys(global.users.byId).length}`,
+  `listed:${global.chats.listIds.active?.length || 0}`,
+  `msgChats:${Object.keys(global.messages.byChatId).length}`,
+  `conn:${global.connectionState || '-'}`,
+  `auth:${global.auth.state || '-'}`,
+].join(' ');
+
 const ChatList = ({
   className,
   folderType,
@@ -104,6 +115,7 @@ const ChatList = ({
   const orderedIds = useFolderManagerForOrderedIds(resolvedFolderId);
   usePeerStoriesPolling(orderedIds);
   const loadError = useSelector(selectChatListLoadError);
+  const chatListDebug = useSelector(selectChatListDebug);
 
   const chatsHeight = (orderedIds?.length || 0) * CHAT_HEIGHT_PX;
   const archiveHeight = shouldDisplayArchive
@@ -271,11 +283,16 @@ const ChatList = ({
         renderChats()
       ) : viewportIds && !viewportIds.length && !isSaved ? (
         (
-          <EmptyFolder
-            folderId={folderId}
-            folderType={folderType}
-            foldersDispatch={foldersDispatch!}
-          />
+          <div key="empty">
+            <EmptyFolder
+              folderId={folderId}
+              folderType={folderType}
+              foldersDispatch={foldersDispatch!}
+            />
+            <p style="color: #888; padding: 1rem; text-align: center; word-break: break-word; font-size: 0.8rem;">
+              {chatListDebug}
+            </p>
+          </div>
         )
       ) : (
         <div key="loading">
