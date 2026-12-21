@@ -147,11 +147,18 @@ export async function fetchChats({
     folderId: archived ? ARCHIVED_FOLDER_ID : undefined,
     ...(withPinned && { excludePinned: true }),
   }));
-  const resultPinned = withPinned
-    ? await invokeRequest(new GramJs.messages.GetPinnedDialogs({
-      folderId: archived ? ARCHIVED_FOLDER_ID : ALL_FOLDER_ID,
-    }))
-    : undefined;
+  // Pinned dialogs are best-effort: if this request fails (some accounts,
+  // including bots, cannot load them), the main dialog list must still load.
+  let resultPinned;
+  if (withPinned) {
+    try {
+      resultPinned = await invokeRequest(new GramJs.messages.GetPinnedDialogs({
+        folderId: archived ? ARCHIVED_FOLDER_ID : ALL_FOLDER_ID,
+      }));
+    } catch (err) {
+      resultPinned = undefined;
+    }
+  }
 
   if (!result || result instanceof GramJs.messages.DialogsNotModified) {
     return undefined;

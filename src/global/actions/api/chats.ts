@@ -583,10 +583,18 @@ addActionHandler('loadAllChats', async (global, actions, payload): Promise<void>
       return;
     }
 
-    const result = await loadChats(
-      listType,
-      true,
-    );
+    // A failed batch (e.g. a transient network error on first load) used to
+    // stop the whole list from ever loading; retry it instead.
+    let result;
+    try {
+      result = await loadChats(
+        listType,
+        true,
+      );
+    } catch (err) {
+      await pause(2000);
+      continue;
+    }
 
     const isFirstBatch = !isCallbackFired;
     if (!isCallbackFired) {
