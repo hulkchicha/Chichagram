@@ -168,6 +168,39 @@ export function clearBotStorage() {
   localStorage.removeItem(INBOX_STORAGE_KEY);
 }
 
+export function hasBotToken() {
+  return Boolean(localStorage.getItem(BOT_TOKEN_STORAGE_KEY));
+}
+
+export async function sendBotApiTextMessage(
+  chatId: string,
+  text: string,
+  replyToMessageId?: number,
+): Promise<{ messageId: number; date: number } | undefined> {
+  const token = localStorage.getItem(BOT_TOKEN_STORAGE_KEY);
+  if (!token) return undefined;
+
+  try {
+    const response = await fetch(`${BACKEND_URL}/api/telegram/send`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        chatId,
+        text,
+        ...(replyToMessageId ? { reply_to_message_id: replyToMessageId } : {}),
+      }),
+    });
+    const data = await response.json();
+    if (!data?.result?.message_id) return undefined;
+    return { messageId: data.result.message_id, date: data.result.date };
+  } catch (err) {
+    return undefined;
+  }
+}
+
 function persistMessage(
   message: ApiMessage,
   users: Record<string, ApiUser>,
