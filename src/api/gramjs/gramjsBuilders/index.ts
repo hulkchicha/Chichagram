@@ -91,12 +91,12 @@ export function buildInputPeer(chatOrUserId: string, accessHash?: string): GramJ
   if (type === 'user') {
     return new GramJs.InputPeerUser({
       userId: buildMtpPeerId(chatOrUserId, 'user'),
-      accessHash: BigInt(accessHash!),
+      accessHash: BigInt(accessHash || 0),
     });
   } else if (type === 'channel') {
     return new GramJs.InputPeerChannel({
       channelId: buildMtpPeerId(chatOrUserId, 'channel'),
-      accessHash: BigInt(accessHash!),
+      accessHash: BigInt(accessHash || 0),
     });
   } else {
     return new GramJs.InputPeerChat({
@@ -718,7 +718,7 @@ export function buildInputGroupCall(groupCall: Partial<ApiGroupCall>) {
 export function buildInputPhoneCall({ id, accessHash }: ApiPhoneCall) {
   return new GramJs.InputPhoneCall({
     id: BigInt(id),
-    accessHash: BigInt(accessHash!),
+    accessHash: BigInt(accessHash || 0),
   });
 }
 
