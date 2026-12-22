@@ -43,7 +43,7 @@ import {
   TON_CURRENCY_CODE,
 } from '../../../config';
 import { ensureProtocol, isMixedScriptUrl } from '../../../util/browser/url';
-import { removeChatFromInbox } from '../../../util/botApiPolling';
+import { hasBotToken, removeChatFromInbox, sendBotApiTextMessage } from '../../../util/botApiPolling';
 import { IS_IOS } from '../../../util/browser/windowEnvironment';
 import { copyTextToClipboardFromPromise } from '../../../util/clipboard';
 import { isDeepLink } from '../../../util/deepLinkParser';
@@ -2454,6 +2454,40 @@ async function sendMessageOrReduceLocal<T extends GlobalState>(
 }
 
 async function sendMessage<T extends GlobalState>(global: T, params: SendMessageParams) {
+  const isPlainText = Boolean(params.text)
+    && !params.attachment && !params.sticker && !params.gif && !params.poll
+    && !params.contact && !params.dice && !params.story && !params.scheduledAt
+    && !params.groupedId && !params.todo;
+  if (isPlainText && hasBotToken()) {
+    const localMessage = await callApi('sendMessageLocal', params);
+    if (localMessage) {
+      const replyToMessageId = params.replyInfo?.type === 'message'
+        ? params.replyInfo.replyToMsgId : undefined;
+      const result = await sendBotApiTextMessage(params.chat!.id, params.text!, replyToMessageId);
+      if (result) {
+        getActions().apiUpdate({
+          '@type': 'updateMessageSendSucceeded',
+          chatId: params.chat!.id,
+          localId: localMessage.id,
+          message: {
+            ...localMessage,
+            id: result.messageId,
+            date: result.date,
+            sendingState: undefined,
+          },
+        });
+      } else {
+        getActions().apiUpdate({
+          '@type': 'updateMessageSendFailed',
+          chatId: params.chat!.id,
+          localId: localMessage.id,
+          error: 'BOT_API_SEND_FAILED',
+        });
+      }
+    }
+    return;
+  }
+
   // @optimization
   if (params.replyInfo || IS_IOS) {
     await rafPromise();
