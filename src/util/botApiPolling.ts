@@ -1,4 +1,5 @@
 import type { ApiChat, ApiMessage, ApiUser } from '../api/types';
+import { MAIN_THREAD_ID } from '../api/types';
 import type { RequiredGlobalActions } from '../global';
 import { getCurrentTabId } from './establishMultitabRole';
 
@@ -15,6 +16,7 @@ const BACKEND_URL = 'https://backend-api-indol-ten.vercel.app';
 export const BOT_TOKEN_STORAGE_KEY = 'chichagramBotToken';
 const OFFSET_STORAGE_KEY = 'chichagramBotApiOffset';
 const INBOX_STORAGE_KEY = 'chichagramBotInbox';
+const UNREAD_STORAGE_KEY = 'chichagramBotUnread';
 const POLL_INTERVAL_MS = 3000;
 const ERROR_BACKOFF_MS = 10000;
 const MAX_STORED_MESSAGES = 1000;
@@ -149,6 +151,42 @@ export function restoreBotInbox(actions: RequiredGlobalActions) {
       },
     });
   });
+
+  const unread = loadUnread();
+  Object.entries(unread).forEach(([chatId, count]) => {
+    if (count > 0) {
+      actions.apiUpdate({
+        '@type': 'updateThreadReadState',
+        chatId,
+        threadId: MAIN_THREAD_ID,
+        readState: { unreadCount: count },
+      });
+    }
+  });
+}
+
+function loadUnread(): Record<string, number> {
+  try {
+    return JSON.parse(localStorage.getItem(UNREAD_STORAGE_KEY) || '{}');
+  } catch (err) {
+    return {};
+  }
+}
+
+function saveUnread(unread: Record<string, number>) {
+  try {
+    localStorage.setItem(UNREAD_STORAGE_KEY, JSON.stringify(unread));
+  } catch (err) {
+    // Ignore storage failures.
+  }
+}
+
+export function clearBotUnread(chatId: string) {
+  const unread = loadUnread();
+  if (unread[chatId]) {
+    delete unread[chatId];
+    saveUnread(unread);
+  }
 }
 
 // Deleting a chat must also drop it from the persisted inbox, otherwise the
@@ -166,6 +204,7 @@ export function clearBotStorage() {
   localStorage.removeItem(BOT_TOKEN_STORAGE_KEY);
   localStorage.removeItem(OFFSET_STORAGE_KEY);
   localStorage.removeItem(INBOX_STORAGE_KEY);
+  localStorage.removeItem(UNREAD_STORAGE_KEY);
 }
 
 export function hasBotToken() {
@@ -214,7 +253,14 @@ function persistMessage(
   Object.assign(inbox.users, users);
   Object.assign(inbox.chats, chats);
   if (!inbox.messages.some((m) => m.chatId === message.chatId && m.id === message.id)) {
-    inbox.messages.push(message);
+    inbox.messages.push({
+      id: message.id,
+      chatId: message.chatId,
+      date: message.date,
+      isOutgoing: message.isOutgoing,
+      senderId: message.senderId,
+      content: { text: message.content?.text },
+    });
     if (inbox.messages.length > MAX_STORED_MESSAGES) {
       inbox.messages = inbox.messages.slice(-MAX_STORED_MESSAGES);
     }
@@ -320,6 +366,16 @@ function applyBotApiMessage(actions: RequiredGlobalActions, botMessage: BotApiMe
   };
 
   persistMessage(message, users, chats);
+
+  const unread = loadUnread();
+  unread[chatId] = (unread[chatId] || 0) + 1;
+  saveUnread(unread);
+  actions.apiUpdate({
+    '@type': 'updateThreadReadState',
+    chatId,
+    threadId: MAIN_THREAD_ID,
+    readState: { unreadCount: unread[chatId] },
+  });
 
   actions.apiUpdate({
     '@type': 'updateMessage',
