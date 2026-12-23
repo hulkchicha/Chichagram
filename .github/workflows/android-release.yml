@@ -1,4 +1,4 @@
-# Rebuild APK with send fix and unread badge
+# Rebuild APK with reply persistence and unread counter
 name: Build Chichagram Android APK
 
 on:
