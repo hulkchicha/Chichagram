@@ -221,17 +221,6 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
 
       global = updateWithLocalMedia(global, chatId, id, true, nextMessage);
       global = updateListedAndViewportIds(global, nextMessage);
-      if (!isLocal && !message.isOutgoing && message.date > Date.now() / 1000 - 120) {
-        const isChatOpen = Object.values(global.byTabId).some(({ id: tabId }) => (
-          selectCurrentMessageList(global, tabId)?.chatId === chatId
-        ));
-        if (!isChatOpen) {
-          const readState = selectThreadReadState(global, chatId, MAIN_THREAD_ID);
-          global = updateThreadReadState(global, chatId, MAIN_THREAD_ID, {
-            unreadCount: (readState?.unreadCount || 0) + 1,
-          });
-        }
-      }
 
       if (hasTypingDraftsInThread && matchedTypingDraftEntry) {
         global = removeTypingDraftEntries(global, chatId, threadId, [matchedTypingDraftEntry]);
