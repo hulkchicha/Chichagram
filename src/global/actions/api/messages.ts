@@ -43,7 +43,9 @@ import {
   TON_CURRENCY_CODE,
 } from '../../../config';
 import { ensureProtocol, isMixedScriptUrl } from '../../../util/browser/url';
-import { hasBotToken, removeChatFromInbox, sendBotApiTextMessage } from '../../../util/botApiPolling';
+import {
+  clearBotUnread, hasBotToken, persistOutgoingMessage, removeChatFromInbox, sendBotApiTextMessage,
+} from '../../../util/botApiPolling';
 import { IS_IOS } from '../../../util/browser/windowEnvironment';
 import { copyTextToClipboardFromPromise } from '../../../util/clipboard';
 import { isDeepLink } from '../../../util/deepLinkParser';
@@ -1380,6 +1382,7 @@ addActionHandler('markMessageListRead', (global, actions, payload): ActionReturn
   }
 
   const { chatId, threadId } = currentMessageList;
+  clearBotUnread(chatId);
   const chat = selectChat(global, chatId);
   if (!chat || getIsSavedDialog(chatId, threadId, global.currentUserId)) {
     return undefined;
@@ -2465,6 +2468,13 @@ async function sendMessage<T extends GlobalState>(global: T, params: SendMessage
         ? params.replyInfo.replyToMsgId : undefined;
       const result = await sendBotApiTextMessage(params.chat!.id, params.text!, replyToMessageId);
       if (result) {
+        persistOutgoingMessage({
+          ...localMessage,
+          id: result.messageId,
+          date: result.date,
+          isOutgoing: true,
+          sendingState: undefined,
+        });
         getActions().apiUpdate({
           '@type': 'updateMessageSendSucceeded',
           chatId: params.chat!.id,
